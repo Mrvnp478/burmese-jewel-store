@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Owner Studio — BURMESE JEWEL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="announcement-bar">BURMESE JEWEL — OWNER STUDIO</div>
+
+  <header class="site-header solid">
+    <nav class="nav-left">
+      <a href="index.html" class="nav-link">&larr; View Storefront</a>
+      <a href="shop.html" class="nav-link">Shop</a>
+    </nav>
+    <a href="index.html" class="brand-logo">BURMESE JEWEL</a>
+    <div class="nav-right">
+      <button type="button" id="logoutBtn" class="admin-pill" style="background:transparent;cursor:pointer;">Log Out</button>
+    </div>
+  </header>
+
+  <main class="admin-container">
+    <!-- Login Gate -->
+    <div id="loginGate" class="login-box">
+      <h1 class="section-heading" style="margin-bottom:24px;">OWNER SIGN IN</h1>
+      <form id="loginForm">
+        <div class="form-group">
+          <label class="form-label">Owner Email</label>
+          <input type="email" id="loginEmail" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="loginPass" class="form-control" required />
+        </div>
+        <button type="submit" class="btn-crimson" style="width:100%;margin-top:8px;">Sign In to Studio</button>
+        <button type="button" id="autoFillBtn" class="btn-outline-crimson" style="width:100%;margin-top:10px;">Auto-Fill Demo Credentials</button>
+      </form>
+    </div>
+
+    <!-- Authenticated Studio -->
+    <div id="studioPanel" style="display:none;">
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab active" data-target="tabProducts">1. Jewelry Catalogue</button>
+        <button type="button" class="admin-tab" data-target="tabMedia">2. Hero Banner &amp; Instagram Strip</button>
+        <button type="button" class="admin-tab" data-target="tabSettings">3. WhatsApp &amp; Password</button>
+      </div>
+
+      <!-- Tab 1: Products -->
+      <div id="tabProducts" class="tab-pane">
+        <div class="admin-grid">
+          <div class="admin-card">
+            <h2 id="formHeading">Add New Jewelry Piece</h2>
+            <form id="productForm">
+              <input type="hidden" id="prodEditId" />
+              <div class="form-group">
+                <label class="form-label">Jewelry Photo</label>
+                <label class="upload-dropzone">
+                  Click to choose photo from computer or phone
+                  <input type="file" id="prodPhotoInput" accept="image/*" style="display:none;" />
+                </label>
+                <img id="prodPreview" class="upload-preview" alt="Preview" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Piece Title</label>
+                <input type="text" id="prodName" class="form-control" placeholder="e.g. AMETHYST BUTTERFLY EARRINGS" required />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Price (SGD)</label>
+                  <input type="number" step="0.01" id="prodPrice" class="form-control" placeholder="26.50" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Category</label>
+                  <select id="prodCategory" class="form-control">
+                    <option value="EARRINGS">Earrings</option>
+                    <option value="NECKLACES">Necklaces</option>
+                    <option value="RINGS">Rings</option>
+                    <option value="SETS">Sets</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Description &amp; Stone Details</label>
+                <textarea id="prodDesc" rows="3" class="form-control" placeholder="925 sterling silver set with natural Burmese gemstones..."></textarea>
+              </div>
+              <div class="form-group">
+                <label style="font-size:12px;display:flex;align-items:center;gap:8px;cursor:pointer;">
+                  <input type="checkbox" id="prodFeatured" checked />
+                  Feature on Main Homepage (max 6 items shown)
+                </label>
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="submit" class="btn-crimson">Save &amp; Publish</button>
+                <button type="button" id="cancelEditBtn" class="btn-outline-crimson" style="display:none;">Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="admin-card">
+            <h2>Published Catalogue</h2>
+            <div id="adminProductList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Hero & Instagram Strip -->
+      <div id="tabMedia" class="tab-pane" style="display:none;">
+        <div class="admin-grid">
+          <div class="admin-card">
+            <h2>Main Hero Banner</h2>
+            <label class="upload-dropzone">
+              Upload Wide Hero Photo
+              <input type="file" id="heroUploadInput" accept="image/*" style="display:none;" />
+            </label>
+            <img id="heroAdminPreview" class="upload-preview" alt="Hero preview" />
+          </div>
+          <div class="admin-card">
+            <h2>@burmese_jewel 6-Photo Strip</h2>
+            <div id="igSlotsAdmin" class="ig-admin-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: WhatsApp & Password -->
+      <div id="tabSettings" class="tab-pane" style="display:none;">
+        <div class="admin-card" style="max-width:540px;">
+          <h2>Store Contact &amp; Owner Credentials</h2>
+          <form id="settingsForm">
+            <div class="form-group">
+              <label class="form-label">WhatsApp Order Number (with country code)</label>
+              <input type="text" id="setWhatsapp" class="form-control" placeholder="6581234567" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Store Currency</label>
+              <select id="setCurrency" class="form-control">
+                <option value="SGD">SGD ($)</option>
+                <option value="USD">USD ($)</option>
+                <option value="MYR">MYR (RM)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Owner Login Email</label>
+              <input type="email" id="setAdminEmail" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Owner Password</label>
+              <input type="text" id="setAdminPass" class="form-control" required />
+            </div>
+            <button type="submit" class="btn-crimson">Update Settings</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
