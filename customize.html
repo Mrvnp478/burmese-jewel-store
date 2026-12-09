@@ -1,85 +1,240 @@
-document.addEventListener('DOMContentLoaded', async () => {
-  // Support both sync and async getSettings(), plus localStorage fallback
-  let settings = {};
-  try {
-    settings = (typeof getSettings === 'function') ? await getSettings() : {};
-  } catch (_) {}
-
-  const rawWa =
-    settings?.whatsapp ||
-    settings?.whatsapp_number ||
-    localStorage.getItem('bj_whatsapp') ||
-    '';
-
-  const waNumber = String(rawWa).replace(/\D/g, '');
-
-  // Direct "Skip Form" link
-  const skipBtn = document.getElementById('skip-wa-btn');
-  if (skipBtn && waNumber) {
-    const quickMsg = encodeURIComponent("Hi Burmese Jewel! I'd love to inquire about a custom jewelry piece.");
-    skipBtn.href = `https://wa.me/${waNumber}?text=${quickMsg}`;
-  }
-
-  // Form Submission
-  const form = document.getElementById('custom-form');
-  const submitBtn = document.getElementById('cust-submit-btn');
-
-  form?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Preparing WhatsApp Inquiry...';
-
-    // Re-fetch latest settings right at submit time so it is never stale
-    const latest = (typeof getSettings === 'function') ? await getSettings() : settings;
-    const targetWa = String(
-      latest?.whatsapp || latest?.whatsapp_number || waNumber
-    ).replace(/\D/g, '');
-
-    if (!targetWa) {
-      alert('WhatsApp number is not configured yet. Please set it in Owner Studio.');
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Submit Custom Request via WhatsApp';
-      return;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Custom &amp; Bespoke — BURMESE JEWEL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    .customize-wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 135px 24px 96px;
     }
+    .customize-eyebrow {
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--crimson, #8b1e24);
+      margin-bottom: 10px;
+      font-weight: 500;
+    }
+    .customize-heading {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(2rem, 4vw, 2.75rem);
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      text-align: center;
+      margin: 0 0 14px;
+      color: #1a1817;
+    }
+    .customize-sub {
+      text-align: center;
+      color: #66615b;
+      font-size: 0.9rem;
+      line-height: 1.75;
+      max-width: 540px;
+      margin: 0 auto 36px;
+    }
+    .skip-card {
+      text-align: center;
+      padding: 26px 24px;
+      margin-bottom: 36px;
+      border: 1px solid #e6e0d8;
+      background: #faf8f5;
+    }
+    .skip-card p {
+      font-size: 0.85rem;
+      color: #4f4a45;
+      letter-spacing: 0.04em;
+      margin: 0 0 14px;
+    }
+    .customize-card {
+      background: #ffffff;
+      border: 1px solid #e6e0d8;
+      padding: 36px 32px;
+    }
+    .customize-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 600px) {
+      .customize-row { grid-template-columns: 1fr; }
+      .customize-card { padding: 26px 20px; }
+    }
+    .ref-dropzone {
+      display: block;
+      text-align: center;
+      padding: 20px 16px;
+      border: 1px dashed #c8bfb4;
+      background: #faf8f5;
+      color: #5c5650;
+      font-size: 0.82rem;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .ref-dropzone:hover {
+      border-color: var(--crimson, #8b1e24);
+      background: #f5f1ec;
+    }
+  </style>
+</head>
+<body>
+  <div class="announcement-bar">SHOP OUR NEWEST COLLECTION</div>
 
-    const name = document.getElementById('cust-name').value.trim();
-    const type = document.getElementById('cust-type').value;
-    const material = document.getElementById('cust-material').value;
-    const remarks = document.getElementById('cust-remarks').value.trim();
-    const refFile = document.getElementById('cust-ref-file').files[0];
+  <header class="site-header solid">
+    <nav class="nav-left">
+      <a href="/" class="nav-link" aria-label="Back to Home">&lsaquo; Home</a>
+      <a href="/about" class="nav-link">About</a>
+      <a href="/shop" class="nav-link">Shop</a>
+      <a href="/customize" class="nav-link active">Customize</a>
+    </nav>
+    <a href="/" class="brand-logo">BURMESE JEWEL</a>
+    <div class="nav-right">
+      <a href="#" data-ig-link target="_blank" rel="noopener" class="icon-link" aria-label="Instagram">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
+      </a>
+      <a href="#" data-wa-link target="_blank" rel="noopener" class="icon-link" aria-label="WhatsApp">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+      </a>
+    </div>
+  </header>
 
-    let refUrl = '';
-    if (refFile) {
-      try {
-        const ext = refFile.name.split('.').pop();
-        const filePath = `custom-refs/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-        const { error: uploadErr } = await sb.storage
-          .from('product-images')
-          .upload(filePath, refFile);
+  <main class="customize-wrap">
+    <p class="customize-eyebrow">BESPOKE ATELIER</p>
+    <h1 class="customize-heading">CUSTOM CREATIONS</h1>
+    <p class="customize-sub">
+      From selecting raw Burmese gemstones to tailoring your exact setting and sizing, share your vision below or chat directly with our studio on WhatsApp.
+    </p>
 
-        if (!uploadErr) {
-          const { data } = sb.storage.from('product-images').getPublicUrl(filePath);
-          refUrl = data.publicUrl;
+    <!-- Skip Form Quick Action -->
+    <div class="skip-card">
+      <p>Prefer to discuss your ideas directly with our jeweler?</p>
+      <a href="#" id="skip-wa-btn" target="_blank" rel="noopener" class="btn-outline-crimson" style="display:inline-block;text-decoration:none;">
+        Skip Form &amp; Inquire on WhatsApp &rarr;
+      </a>
+    </div>
+
+    <!-- Custom Request Form -->
+    <div class="customize-card">
+      <form id="custom-form">
+        <div class="form-group">
+          <label class="form-label" for="cust-name">Your Name *</label>
+          <input type="text" id="cust-name" class="form-control" required placeholder="e.g. Sarah Lim" />
+        </div>
+
+        <div class="customize-row">
+          <div class="form-group">
+            <label class="form-label" for="cust-type">Jewelry Type *</label>
+            <select id="cust-type" class="form-control" required>
+              <option value="Ring">Ring</option>
+              <option value="Necklace">Necklace</option>
+              <option value="Earrings">Earrings</option>
+              <option value="Bracelet">Bracelet</option>
+              <option value="Loose Gemstone / Set">Loose Gemstone / Full Set</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cust-material">Preferred Material *</label>
+            <select id="cust-material" class="form-control" required>
+              <option value="925 Sterling Silver">925 Sterling Silver</option>
+              <option value="18K White Gold">18K White Gold</option>
+              <option value="18K Yellow Gold">18K Yellow Gold</option>
+              <option value="18K Rose Gold">18K Rose Gold</option>
+              <option value="14K Gold / Vermeil">14K Gold / Gold Vermeil</option>
+              <option value="Not Sure — Need Advice">Not Sure — Need Advice</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cust-remarks">Special Remarks &amp; Gemstone Preferences *</label>
+          <textarea id="cust-remarks" rows="4" class="form-control" required placeholder="Describe your preferred gemstone (e.g. Burmese Jade, Amethyst, Ruby), ring/wrist size, budget range, or design inspiration..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Additional Reference Image (Optional)</label>
+          <label class="ref-dropzone" id="cust-ref-label">
+            <span id="cust-ref-text">Click to attach an inspiration sketch or photo</span>
+            <input type="file" id="cust-ref-file" accept="image/*" style="display:none;" />
+          </label>
+          <small style="display:block;color:#7a746d;margin-top:6px;font-size:0.76rem;">
+            We will automatically include a link to your reference photo in your WhatsApp inquiry.
+          </small>
+        </div>
+
+        <button type="submit" id="cust-submit-btn" class="btn-crimson" style="width:100%;margin-top:8px;">
+          Submit Custom Request via WhatsApp
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Show selected file name inside the dropzone
+      document.getElementById('cust-ref-file')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        const textEl = document.getElementById('cust-ref-text');
+        if (textEl) {
+          textEl.textContent = file ? `Selected: ${file.name}` : 'Click to attach an inspiration sketch or photo';
         }
-      } catch (err) {
-        console.warn('Reference upload skipped:', err);
+      });
+
+      const settings = await loadSettingsFromDB();
+      const waNumber = String(settings.whatsapp || '').replace(/\D/g, '');
+
+      // Direct "Skip Form" link
+      const skipBtn = document.getElementById('skip-wa-btn');
+      if (skipBtn && waNumber) {
+        const quickMsg = encodeURIComponent("Hi Burmese Jewel! I'd love to inquire about a custom jewelry piece.");
+        skipBtn.href = `https://wa.me/${waNumber}?text=${quickMsg}`;
       }
-    }
 
-    const lines = [
-      `Hi Burmese Jewel! I would like to request a *Custom Jewelry* piece:`,
-      ``,
-      `*Name:* ${name}`,
-      `*Jewelry Type:* ${type}`,
-      `*Material:* ${material}`,
-      `*Remarks:* ${remarks}`,
-      refUrl ? `*Reference Image:* ${refUrl}` : ''
-    ].filter(Boolean);
+      // Form Submission
+      const form = document.getElementById('custom-form');
+      const submitBtn = document.getElementById('cust-submit-btn');
 
-    const waUrl = `https://wa.me/${targetWa}?text=${encodeURIComponent(lines.join('\n'))}`;
-    window.open(waUrl, '_blank', 'noopener');
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Preparing WhatsApp Inquiry...';
 
-    submitBtn.disabled = false;
-    submitBtn.textContent = 'Submit Custom Request via WhatsApp';
-  });
-});
+        const latest = await loadSettingsFromDB();
+        const targetWa = String(latest.whatsapp || '').replace(/\D/g, '');
+
+        if (!targetWa) {
+          alert('WhatsApp number is not configured yet. Please set it in Owner Studio.');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Custom Request via WhatsApp';
+          return;
+        }
+
+        const name = document.getElementById('cust-name').value.trim();
+        const type = document.getElementById('cust-type').value;
+        const material = document.getElementById('cust-material').value;
+        const remarks = document.getElementById('cust-remarks').value.trim();
+        const refFile = document.getElementById('cust-ref-file').files[0];
+
+        let refUrl = '';
+        if (refFile) {
+          try {
+            const compressed = await compressImage(refFile, 1200, 0.82);
+            refUrl = await uploadImageToStorage(compressed, 'custom-refs');
+          } catch (err) {
+            console.warn('Reference upload skipped:', err);
+          }
+        }
+
+        const lines = [
+          `Hi

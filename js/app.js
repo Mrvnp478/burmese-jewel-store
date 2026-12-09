@@ -13,7 +13,8 @@ function showToast(msg) {
 
 function buildWhatsAppUrl(product) {
   const { whatsapp } = getSettings();
-  const cleanPhone = String(whatsapp).replace(/\D/g, '');
+  const cleanPhone = String(whatsapp || '').replace(/\D/g, '');
+  if (!cleanPhone) return '#';
   const text = product
     ? `Hi Burmese Jewel! I'm interested in purchasing "${product.name}" (${formatPrice(product.price)}). Is it available?`
     : `Hi Burmese Jewel! I'd love to inquire about your jewelry collection.`;
@@ -26,20 +27,30 @@ function syncContactLinks() {
     a.href = buildWhatsAppUrl(null);
   });
   document.querySelectorAll('[data-ig-link]').forEach((a) => {
-    a.href = instagram || 'https://instagram.com/burmese_jewel';
+    if (instagram) {
+      a.href = instagram;
+    } else {
+      a.removeAttribute('href');
+    }
   });
 }
 
-function openProductModal(product) {
+async function openProductModal(product) {
   const modal = document.getElementById('productModal');
   if (!modal) return;
+
+  await loadSettingsFromDB();
+  syncContactLinks();
+
   document.getElementById('modalImg').src = product.image || '';
   document.getElementById('modalImg').alt = product.name;
   document.getElementById('modalCategory').textContent = product.category || 'FINE JEWELRY';
   document.getElementById('modalTitle').textContent = product.name;
   document.getElementById('modalPrice').textContent = formatPrice(product.price);
+
+  const sizePrefix = product.sizes ? `Available Sizes: ${product.sizes}\n\n` : '';
   document.getElementById('modalDesc').textContent =
-    product.description || 'Handcrafted Burmese gemstone and sterling silver piece.';
+    sizePrefix + (product.description || 'Handcrafted Burmese gemstone and sterling silver piece.');
 
   const buyBtn = document.getElementById('modalBuyBtn');
   if (product.soldOut) {
@@ -51,7 +62,8 @@ function openProductModal(product) {
   modal.classList.add('open');
 }
 
-function initSharedUI() {
+async function initSharedUI() {
+  await loadSettingsFromDB();
   syncContactLinks();
 
   const modal = document.getElementById('productModal');
@@ -116,4 +128,3 @@ window.moveCarousel = function (e, btn, step) {
   slides.forEach((s, i) => s.classList.toggle('active', i === idx));
   dots.forEach((d, i) => d.classList.toggle('active', i === idx));
 };
-
