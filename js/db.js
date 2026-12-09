@@ -3,6 +3,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_6f_cjnLpneJygq9xsK5zAA_dENLkE6r';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let cachedSettings = {
+  id: 1,
   whatsapp: '',
   instagram: '',
   currency: 'SGD'
@@ -15,19 +16,24 @@ async function loadSettingsFromDB() {
     settingsPromise = sb
       .from('site_settings')
       .select('*')
-      .eq('id', 1)
+      .limit(1)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) console.error('Settings load error:', error);
         if (data) {
           cachedSettings = {
-            whatsapp: data.whatsapp || '',
+            id: data.id,
+            whatsapp: data.whatsapp || data.whatsapp_number || '',
             instagram: data.instagram || '',
             currency: data.currency || 'SGD'
           };
         }
         return cachedSettings;
       })
-      .catch(() => cachedSettings);
+      .catch((err) => {
+        console.error('Settings fetch failed:', err);
+        return cachedSettings;
+      });
   }
   return settingsPromise;
 }
@@ -38,12 +44,14 @@ function getSettings() {
 
 async function saveSettings(partial) {
   cachedSettings = { ...cachedSettings, ...partial };
-  const { error } = await sb.from('site_settings').update({
+  const { error } = await sb.from('site_settings').upsert({
+    id: cachedSettings.id || 1,
     whatsapp: cachedSettings.whatsapp,
     instagram: cachedSettings.instagram,
     currency: cachedSettings.currency
-  }).eq('id', 1);
+  });
   if (error) throw error;
+  settingsPromise = Promise.resolve(cachedSettings);
   return cachedSettings;
 }
 
