@@ -79,3 +79,41 @@ function initSharedUI() {
 }
 
 document.addEventListener('DOMContentLoaded', initSharedUI);
+
+function renderProductMedia(product) {
+  const imgs = (Array.isArray(product.images) && product.images.length > 0)
+    ? product.images
+    : [product.image || product.image_url].filter(Boolean);
+
+  if (imgs.length <= 1) {
+    return `<img src="${imgs[0] || ''}" alt="${escapeHtml(product.name || '')}" loading="lazy" />`;
+  }
+
+  return `
+    <div class="product-carousel" data-index="0">
+      <div class="carousel-track">
+        ${imgs.map((src, i) => `
+          <img src="${src}" alt="${escapeHtml(product.name || '')} (${i + 1})" class="carousel-slide ${i === 0 ? 'active' : ''}" loading="lazy" />
+        `).join('')}
+      </div>
+      <button type="button" class="carousel-btn prev" aria-label="Previous photo" onclick="moveCarousel(event, this, -1)">&#8249;</button>
+      <button type="button" class="carousel-btn next" aria-label="Next photo" onclick="moveCarousel(event, this, 1)">&#8250;</button>
+      <div class="carousel-dots">
+        ${imgs.map((_, i) => `<span class="dot ${i === 0 ? 'active' : ''}"></span>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+window.moveCarousel = function (e, btn, step) {
+  e.preventDefault();
+  e.stopPropagation();
+  const box = btn.closest('.product-carousel');
+  const slides = box.querySelectorAll('.carousel-slide');
+  const dots = box.querySelectorAll('.dot');
+  let idx = (parseInt(box.dataset.index || '0', 10) + step + slides.length) % slides.length;
+  box.dataset.index = idx;
+  slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+  dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+};
+

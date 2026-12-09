@@ -1,12 +1,24 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  // 1. Load uploaded Hero Banner
+  // Check if an owner/admin is currently signed in via Supabase Auth
+  let isAdmin = false;
+  try {
+    if (typeof sb !== 'undefined') {
+      const { data } = await sb.auth.getSession();
+      isAdmin = Boolean(data?.session);
+    }
+  } catch (_) {}
+
+  // 1. Load uploaded Hero Banner (never flash upload hint to regular visitors)
   const heroData = await getMedia('hero_banner');
   const heroImg = document.getElementById('heroBgImg');
   const heroHint = document.getElementById('heroUploadHint');
+
   if (heroData && heroImg) {
     heroImg.src = heroData;
     heroImg.style.display = 'block';
     if (heroHint) heroHint.style.display = 'none';
+  } else if (heroHint) {
+    heroHint.style.display = isAdmin ? 'flex' : 'none';
   }
 
   // 2. Render max 6 Featured Products
@@ -18,13 +30,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (grid) {
     if (featured.length === 0) {
       grid.style.display = 'block';
-      grid.innerHTML = `
-        <div class="empty-showcase">
-          <h3>Your Showcase Awaits</h3>
-          <p>No jewelry pieces have been uploaded yet. Open the Owner Studio to upload your hero banner and add up to 6 featured pieces for the main page.</p>
-          <a href="admin.html" class="btn-crimson">Open Owner Studio</a>
-        </div>
-      `;
+      grid.innerHTML = isAdmin
+        ? `
+          <div class="empty-showcase">
+            <h3>Your Showcase Awaits</h3>
+            <p>No jewelry pieces have been uploaded yet. Open the Owner Studio to upload your hero banner and add up to 6 featured pieces for the main page.</p>
+            <a href="admin.html" class="btn-crimson">Open Owner Studio</a>
+          </div>
+        `
+        : `
+          <div class="empty-showcase">
+            <h3>Collection Coming Soon</h3>
+            <p>We are out of stock or items have not been added.</p>
+          </div>
+        `;
     } else {
       grid.innerHTML = featured
         .map(
@@ -32,9 +51,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         <article class="product-card" data-id="${escapeHtml(p.id)}">
           <div class="product-img-frame">
             ${p.soldOut ? '<span class="sold-out-tag">Sold Out</span>' : ''}
-            <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy" />
+            ${renderProductMedia(p)}
           </div>
           <h3 class="product-title">${escapeHtml(p.name)}</h3>
+          ${p.sizes ? `<p class="product-size">Size: ${escapeHtml(p.sizes)}</p>` : ''}
           <p class="product-price">${formatPrice(p.price)}</p>
         </article>
       `
@@ -54,20 +74,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 3. Render 6-tile Instagram Strip
+  // 3. Render 6-tile Gallery Strip (static photos, no Instagram redirect)
   const igStrip = document.getElementById('igStrip');
   if (igStrip) {
-    const { instagram } = getSettings();
     let tilesHtml = '';
     for (let i = 1; i <= 6; i++) {
       const tileImg = await getMedia(`ig_tile_${i}`);
       if (tileImg) {
         tilesHtml += `
-          <a href="${escapeHtml(instagram)}" target="_blank" rel="noopener" class="ig-tile">
+          <div class="ig-tile">
             <img src="${tileImg}" alt="Burmese Jewel gallery ${i}" loading="lazy" />
-          </a>
+          </div>
         `;
-      } else {
+      } else if (isAdmin) {
         tilesHtml += `
           <a href="admin.html" class="ig-tile">
             <span class="ig-placeholder">Slot ${i}<br/>Upload in Studio</span>

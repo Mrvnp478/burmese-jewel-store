@@ -1,4 +1,12 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  let isAdmin = false;
+  try {
+    if (typeof sb !== 'undefined') {
+      const { data } = await sb.auth.getSession();
+      isAdmin = Boolean(data?.session);
+    }
+  } catch (_) {}
+
   const allProducts = await getAllProducts();
   const grid = document.getElementById('shopProductGrid');
   const searchInput = document.getElementById('shopSearchInput');
@@ -30,13 +38,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (filtered.length === 0) {
       grid.style.display = 'block';
-      grid.innerHTML = `
-        <div class="empty-showcase">
-          <h3>No Pieces Found</h3>
-          <p>Try clearing your filter or upload new jewelry items in the Owner Studio.</p>
-          <a href="admin.html" class="btn-outline-crimson">Manage Catalogue</a>
-        </div>
-      `;
+      grid.innerHTML = isAdmin
+        ? `
+          <div class="empty-showcase">
+            <h3>No Pieces Found</h3>
+            <p>We are out of stock or items have not been added.</p>
+            <a href="admin.html" class="btn-outline-crimson">Manage Catalogue</a>
+          </div>
+        `
+        : `
+          <div class="empty-showcase">
+            <h3>No Pieces Found</h3>
+            <p>We are out of stock or items have not been added.</p>
+          </div>
+        `;
       return;
     }
 
@@ -47,9 +62,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       <article class="product-card" data-id="${escapeHtml(p.id)}">
         <div class="product-img-frame">
           ${p.soldOut ? '<span class="sold-out-tag">Sold Out</span>' : ''}
-          <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy" />
+          ${renderProductMedia(p)}
         </div>
         <h3 class="product-title">${escapeHtml(p.name)}</h3>
+        ${p.sizes ? `<p class="product-size">Size: ${escapeHtml(p.sizes)}</p>` : ''}
         <p class="product-price">${formatPrice(p.price)}</p>
       </article>
     `
