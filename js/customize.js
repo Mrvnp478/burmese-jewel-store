@@ -1,10 +1,10 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  const settings = await getSettings();
-  const waNumber = (settings?.whatsapp_number || '6591234567').replace(/\D/g, '');
+  const settings = await loadSettingsFromDB();
+  const waNumber = String(settings.whatsapp || '').replace(/\D/g, '');
 
   // Direct "Skip Form" link
   const skipBtn = document.getElementById('skip-wa-btn');
-  if (skipBtn) {
+  if (skipBtn && waNumber) {
     const quickMsg = encodeURIComponent("Hi Burmese Jewel! I'd love to inquire about a custom jewelry piece.");
     skipBtn.href = `https://wa.me/${waNumber}?text=${quickMsg}`;
   }
@@ -18,6 +18,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     submitBtn.disabled = true;
     submitBtn.textContent = 'Preparing WhatsApp Inquiry...';
 
+    const latest = await loadSettingsFromDB();
+    const targetWa = String(latest.whatsapp || '').replace(/\D/g, '');
+
+    if (!targetWa) {
+      alert('WhatsApp number is not configured yet. Please set it in Owner Studio.');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Submit Custom Request via WhatsApp';
+      return;
+    }
+
     const name = document.getElementById('cust-name').value.trim();
     const type = document.getElementById('cust-type').value;
     const material = document.getElementById('cust-material').value;
@@ -27,16 +37,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let refUrl = '';
     if (refFile) {
       try {
-        const ext = refFile.name.split('.').pop();
-        const filePath = `custom-refs/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-        const { error: uploadErr } = await sb.storage
-          .from('product-images')
-          .upload(filePath, refFile);
-
-        if (!uploadErr) {
-          const { data } = sb.storage.from('product-images').getPublicUrl(filePath);
-          refUrl = data.publicUrl;
-        }
+        const compressed = await compressImage(refFile, 1200, 0.82);
+        refUrl = await uploadImageToStorage(compressed, 'custom-refs');
       } catch (err) {
         console.warn('Reference upload skipped:', err);
       }
@@ -52,7 +54,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       refUrl ? `*Reference Image:* ${refUrl}` : ''
     ].filter(Boolean);
 
-    const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+    const waUrl = `https://wa.me/${targetWa}?text=${encodeURIComponent(lines.join('\n'))}`;
     window.open(waUrl, '_blank', 'noopener');
 
     submitBtn.disabled = false;

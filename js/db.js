@@ -1,17 +1,35 @@
 const SUPABASE_URL = 'https://wqjbrntuebkvsixjqmvn.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_6f_cjnLpneJygq9xsK5zAA_dENLkE6r';
-const sb = window.supabase.createClient('https://wqjbrntuebkvsixjqmvn.supabase.co','sb_publishable_6f_cjnLpneJygq9xsK5zAA_dENLkE6r');
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let cachedSettings = {
-  whatsapp: '6580000000',
-  instagram: 'https://instagram.com/burmese_jewel',
+  whatsapp: '',
+  instagram: '',
   currency: 'SGD'
 };
 
+let settingsPromise = null;
+
 async function loadSettingsFromDB() {
-  const { data } = await sb.from('site_settings').select('*').eq('id', 1).single();
-  if (data) cachedSettings = data;
-  return cachedSettings;
+  if (!settingsPromise) {
+    settingsPromise = sb
+      .from('site_settings')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) {
+          cachedSettings = {
+            whatsapp: data.whatsapp || '',
+            instagram: data.instagram || '',
+            currency: data.currency || 'SGD'
+          };
+        }
+        return cachedSettings;
+      })
+      .catch(() => cachedSettings);
+  }
+  return settingsPromise;
 }
 
 function getSettings() {
@@ -20,17 +38,18 @@ function getSettings() {
 
 async function saveSettings(partial) {
   cachedSettings = { ...cachedSettings, ...partial };
-  await sb.from('site_settings').update({
+  const { error } = await sb.from('site_settings').update({
     whatsapp: cachedSettings.whatsapp,
     instagram: cachedSettings.instagram,
     currency: cachedSettings.currency
   }).eq('id', 1);
+  if (error) throw error;
   return cachedSettings;
 }
 
 function formatPrice(amount) {
   const { currency } = getSettings();
-  return `${currency} $${(Number(amount) || 0).toFixed(2)}`;
+  return `${currency || 'SGD'} $${(Number(amount) || 0).toFixed(2)}`;
 }
 
 function escapeHtml(str) {
@@ -42,7 +61,7 @@ function escapeHtml(str) {
 }
 
 async function uploadImageToStorage(dataUrl, folder = 'items') {
-  if (!dataUrl.startsWith('data:')) return dataUrl;
+  if (!dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
   const res = await fetch(dataUrl);
   const blob = await res.blob();
   const filePath = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.webp`;
@@ -64,30 +83,47 @@ async function getAllProducts() {
     .select('*')
     .order('created_at', { ascending: false });
   if (error) return [];
-  return data.map((row) => ({
-    id: row.id,
-    name: row.name,
-    price: row.price,
-    category: row.category,
-    description: row.description,
-    featured: row.featured,
-    soldOut: row.sold_out,
-    image: row.image_url,
-    createdAt: row.created_at
-  }));
+  return data.map((row) => {
+    const imgs = (Array.isArray(row.images) && row.images.length > 0)
+      ? row.images
+      : (row.image_url ? [row.image_url] : []);
+    return {
+      id: row.id,
+      name: row.name,
+      price: row.price,
+      category: row.category,
+      sizes: row.sizes || '',
+      description: row.description,
+      featured: row.featured,
+      soldOut: row.sold_out,
+      image: imgs[0] || row.image_url || '',
+      images: imgs,
+      createdAt: row.created_at
+    };
+  });
 }
 
 async function saveProduct(product) {
-  const hostedUrl = await uploadImageToStorage(product.image, 'products');
+  const rawList = (Array.isArray(product.images) && product.images.length > 0)
+    ? product.images
+    : [product.image].filter(Boolean);
+
+  const hostedUrls = [];
+  for (const src of rawList) {
+    hostedUrls.push(await uploadImageToStorage(src, 'products'));
+  }
+
   const { error } = await sb.from('products').upsert({
     id: product.id,
     name: product.name,
     price: product.price,
     category: product.category,
+    sizes: product.sizes || '',
     description: product.description,
     featured: product.featured,
     sold_out: product.soldOut,
-    image_url: hostedUrl,
+    image_url: hostedUrls[0] || '',
+    images: hostedUrls,
     created_at: product.createdAt
   });
   if (error) throw error;
@@ -98,7 +134,7 @@ async function deleteProduct(id) {
 }
 
 async function getMedia(key) {
-  const { data } = await sb.from('site_media').select('image_url').eq('key', key).single();
+  const { data } = await sb.from('site_media').select('image_url').eq('key', key).maybeSingle();
   return data ? data.image_url : null;
 }
 
