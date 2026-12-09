@@ -48,17 +48,53 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Product Form Handling
-  let currentImageData = '';
+  // Product Form Handling (Supports 1 or multiple carousel photos + sizes)
+  let currentImages = [];
   const prodPhotoInput = document.getElementById('prodPhotoInput');
   const prodPreview = document.getElementById('prodPreview');
+  const prodPreviewGrid = document.getElementById('prodPreviewGrid');
+
+  function renderPhotoPreviews() {
+    if (prodPreviewGrid) {
+      prodPreviewGrid.innerHTML = currentImages
+        .map(
+          (src, idx) => `
+          <div style="position:relative;width:72px;height:72px;">
+            <img src="${src}" alt="Preview ${idx + 1}" style="width:100%;height:100%;object-fit:cover;border:1px solid #ddd;" />
+            <button type="button" data-rm-img="${idx}" style="position:absolute;top:-6px;right:-6px;background:#8b1e24;color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1;">&times;</button>
+          </div>
+        `
+        )
+        .join('');
+
+      prodPreviewGrid.querySelectorAll('[data-rm-img]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.rmImg);
+          currentImages.splice(idx, 1);
+          renderPhotoPreviews();
+        });
+      });
+      if (prodPreview) prodPreview.style.display = 'none';
+    } else if (prodPreview) {
+      if (currentImages.length > 0) {
+        prodPreview.src = currentImages[0];
+        prodPreview.style.display = 'block';
+      } else {
+        prodPreview.style.display = 'none';
+      }
+    }
+  }
 
   prodPhotoInput.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    currentImageData = await compressImage(file, 1200, 0.85);
-    prodPreview.src = currentImageData;
-    prodPreview.style.display = 'block';
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    showToast(`Compressing ${files.length} photo(s)...`);
+    const compressed = [];
+    for (const file of files) {
+      compressed.push(await compressImage(file, 1200, 0.85));
+    }
+    currentImages = compressed;
+    renderPhotoPreviews();
   });
 
   document.getElementById('productForm').addEventListener('submit', async (e) => {
@@ -67,11 +103,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const name = document.getElementById('prodName').value.trim();
     const price = parseFloat(document.getElementById('prodPrice').value);
     const category = document.getElementById('prodCategory').value;
+    const sizesEl = document.getElementById('prodSizes') || document.getElementById('prod-sizes');
+    const sizes = sizesEl ? sizesEl.value.trim() : '';
     const description = document.getElementById('prodDesc').value.trim();
     const featured = document.getElementById('prodFeatured').checked;
 
-    if (!currentImageData) {
-      showToast('Please upload a jewelry photo first.');
+    if (currentImages.length === 0) {
+      showToast('Please upload at least one jewelry photo first.');
       return;
     }
 
@@ -83,10 +121,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         name,
         price,
         category,
+        sizes,
         description,
         featured,
         soldOut: existing ? existing.soldOut : false,
-        image: currentImageData,
+        image: currentImages[0],
+        images: currentImages,
         createdAt: existing ? existing.createdAt : Date.now()
       };
 
@@ -107,8 +147,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('prodFeatured').checked = true;
     document.getElementById('formHeading').textContent = 'Add New Jewelry Piece';
     document.getElementById('cancelEditBtn').style.display = 'none';
-    currentImageData = '';
-    prodPreview.style.display = 'none';
+    currentImages = [];
+    renderPhotoPreviews();
   }
 
   async function renderAdminProducts() {
@@ -127,6 +167,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div style="font-size:12px;font-weight:600;color:var(--crimson);">${escapeHtml(p.name)}</div>
           <div style="font-size:12px;color:var(--ink-muted);margin:3px 0;">
             ${formatPrice(p.price)} · ${escapeHtml(p.category)}
+            ${p.sizes ? `· Size: ${escapeHtml(p.sizes)}` : ''}
+            ${p.images && p.images.length > 1 ? `· ${p.images.length} photos` : ''}
             ${p.featured !== false ? '· <strong>Home</strong>' : ''}
             ${p.soldOut ? '· <span style="color:#A93232;">Sold Out</span>' : ''}
           </div>
@@ -163,11 +205,14 @@ document.addEventListener('DOMContentLoaded', async () => {
           document.getElementById('prodName').value = item.name;
           document.getElementById('prodPrice').value = item.price;
           document.getElementById('prodCategory').value = item.category;
+          const sizesEl = document.getElementById('prodSizes') || document.getElementById('prod-sizes');
+          if (sizesEl) sizesEl.value = item.sizes || '';
           document.getElementById('prodDesc').value = item.description || '';
           document.getElementById('prodFeatured').checked = item.featured !== false;
-          currentImageData = item.image;
-          prodPreview.src = item.image;
-          prodPreview.style.display = 'block';
+          currentImages = (Array.isArray(item.images) && item.images.length > 0)
+            ? [...item.images]
+            : [item.image].filter(Boolean);
+          renderPhotoPreviews();
           document.getElementById('formHeading').textContent = 'Edit Jewelry Piece';
           document.getElementById('cancelEditBtn').style.display = 'inline-flex';
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -218,36 +263,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Store Settings & Password Update
+  // Store Settings, Instagram Link & Password Update
   document.getElementById('settingsForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const igInput = document.getElementById('setInstagram');
     await saveSettings({
-      whatsapp: document.getElementById('setWhatsapp').value.trim(),
+      whatsapp: document.getElementById('setWhatsapp').value.trim().replace(/\D/g, ''),
+      instagram: igInput ? igInput.value.trim() : getSettings().instagram,
       currency: document.getElementById('setCurrency').value
     });
 
-    const newPass = document.getElementById('setAdminPass').value.trim();
+    const newPassEl = document.getElementById('setAdminPass');
+    const newPass = newPassEl ? newPassEl.value.trim() : '';
     if (newPass && newPass.length >= 6) {
       const { error } = await sb.auth.updateUser({ password: newPass });
       if (error) {
         showToast('Password update failed: ' + error.message);
         return;
       }
-      document.getElementById('setAdminPass').value = '';
+      newPassEl.value = '';
     }
-    showToast('Settings & password updated!');
+    showToast('Settings updated!');
   });
 
   async function loadAdminData(userEmail) {
     await loadSettingsFromDB();
     const s = getSettings();
-    document.getElementById('setWhatsapp').value = s.whatsapp;
-    document.getElementById('setCurrency').value = s.currency;
-    document.getElementById('setAdminEmail').value = userEmail;
-    document.getElementById('setAdminEmail').readOnly = true;
-    document.getElementById('setAdminPass').value = '';
-    document.getElementById('setAdminPass').placeholder = 'Leave blank to keep current password (min 6 chars)';
-    document.getElementById('setAdminPass').required = false;
+    document.getElementById('setWhatsapp').value = s.whatsapp || '';
+    const igInput = document.getElementById('setInstagram');
+    if (igInput) igInput.value = s.instagram || '';
+    document.getElementById('setCurrency').value = s.currency || 'SGD';
+
+    const emailEl = document.getElementById('setAdminEmail');
+    const passEl = document.getElementById('setAdminPass');
+    if (emailEl) {
+      emailEl.value = userEmail;
+      emailEl.readOnly = true;
+    }
+    if (passEl) {
+      passEl.value = '';
+      passEl.placeholder = 'Leave blank to keep current password (min 6 chars)';
+      passEl.required = false;
+    }
 
     const hero = await getMedia('hero_banner');
     if (hero) {
